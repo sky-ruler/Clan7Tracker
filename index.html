@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GDGoC Clan 7 | Algorithm Arena</title>
+    
+    <link rel="icon" href="data:,">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { brand: { dark: '#0b1121', card: '#1e293b', accent: '#6366f1' } },
+                    fontFamily: { mono: ['"JetBrains Mono"', 'monospace'], sans: ['"Inter"', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+</head>
+<body class="font-sans min-h-screen flex flex-col bg-[#0b1121] text-slate-200">
+
+    <div id="authModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="glass p-8 rounded-xl w-96 max-w-full mx-auto shadow-2xl border border-indigo-500/30 relative">
+            <button onclick="window.closeAuth()" class="absolute top-4 right-4 text-slate-500 hover:text-white transition">✕</button>
+            
+            <div class="flex gap-4 mb-6 border-b border-slate-700 pb-2">
+                <button onclick="window.toggleAuthMode('login')" id="tabLogin" class="text-white font-bold border-b-2 border-indigo-500 pb-1 transition">LOGIN</button>
+                <button onclick="window.toggleAuthMode('signup')" id="tabSignup" class="text-slate-500 pb-1 hover:text-white transition">REGISTER</button>
+            </div>
+
+            <div id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Email" class="w-full bg-slate-900 border border-slate-700 p-3 rounded mb-3 text-white focus:border-indigo-500 outline-none placeholder-slate-500">
+                <input type="password" id="loginPass" placeholder="Password" class="w-full bg-slate-900 border border-slate-700 p-3 rounded mb-6 text-white focus:border-indigo-500 outline-none placeholder-slate-500">
+                <button onclick="window.performLogin()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded btn-hover transition shadow-lg shadow-indigo-500/20">ENTER ARENA</button>
+            </div>
+
+            <div id="signupForm" class="hidden">
+                <p class="text-xs text-slate-400 mb-2 font-mono">Select your Clan Identity:</p>
+                <select id="signupName" class="w-full bg-slate-900 border border-slate-700 p-3 rounded mb-3 text-white focus:border-indigo-500 outline-none"></select>
+                <input type="email" id="signupEmail" placeholder="Email" class="w-full bg-slate-900 border border-slate-700 p-3 rounded mb-3 text-white focus:border-indigo-500 outline-none placeholder-slate-500">
+                <input type="password" id="signupPass" placeholder="Create Password" class="w-full bg-slate-900 border border-slate-700 p-3 rounded mb-6 text-white focus:border-indigo-500 outline-none placeholder-slate-500">
+                <button onclick="window.performSignup()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded btn-hover transition shadow-lg shadow-green-500/20">JOIN CLAN</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="glass p-6 rounded-xl w-[500px] max-w-full mx-auto border border-indigo-500/30 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                <span class="text-indigo-400">✎</span> Edit Entry
+            </h3>
+            <input type="hidden" id="editMemberName">
+            <input type="hidden" id="editTimestamp">
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] text-slate-400 uppercase font-mono tracking-wider">Day / Title</label>
+                    <input type="text" id="editDay" class="w-full bg-slate-900 border border-slate-700 p-2 rounded text-white focus:border-indigo-500 outline-none mt-1">
+                </div>
+                
+                <div>
+                    <label class="text-[10px] text-slate-400 uppercase font-mono tracking-wider">Raw Links</label>
+                    <textarea id="editLinksRaw" rows="5" class="w-full bg-slate-900 border border-slate-700 p-2 rounded text-xs font-mono text-slate-300 focus:border-indigo-500 outline-none mt-1"></textarea>
+                </div>
+                
+                <div>
+                    <label class="text-[10px] text-slate-400 uppercase font-mono tracking-wider">Review / Note</label>
+                    <input type="text" id="editReview" class="w-full bg-slate-900 border border-slate-700 p-2 rounded text-white focus:border-indigo-500 outline-none mt-1">
+                </div>
+            </div>
+            
+            <div class="flex gap-3 mt-6">
+                <button onclick="window.saveEdit()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 rounded btn-hover transition">SAVE CHANGES</button>
+                <button onclick="document.getElementById('editModal').classList.add('hidden')" class="px-4 py-2 text-slate-400 hover:text-white transition">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="border-b border-slate-800 bg-slate-900/50 sticky top-0 z-40 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400 tracking-tight">
+                    ALGORITHM ARENA
+                </h1>
+                <p class="text-[10px] md:text-xs text-slate-500 tracking-[0.2em] font-mono mt-1">GDGoC@SOA LEAGUE | CLAN 7</p>
+            </div>
+            
+            <div id="navActions">
+                <button onclick="window.openAuth()" class="text-xs font-mono bg-slate-800 border border-slate-700 hover:border-indigo-500 text-white px-4 py-2 rounded transition btn-hover">
+                    LOGIN
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <section id="dashboard" class="hidden max-w-7xl mx-auto px-4 py-6 w-full animate-fade-in">
+        <div class="glass p-6 rounded-xl border border-indigo-500/30 shadow-[0_0_30px_rgba(99,102,241,0.05)]">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        <span id="welcomeMsg">Welcome</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 font-mono mt-1">
+                        Status: <span id="userRoleBadge" class="text-indigo-400 font-bold">Loading...</span>
+                    </p>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-3">
+                    <select id="uploadSelect" class="w-full bg-slate-900 border border-slate-700 p-3 rounded text-sm text-white focus:border-indigo-500 outline-none cursor-pointer hover:border-slate-600 transition"></select>
+                    
+                    <textarea id="rawInput" rows="4" class="w-full bg-slate-900 border border-slate-700 p-3 rounded text-xs font-mono text-slate-300 focus:border-indigo-500 outline-none placeholder-slate-600" placeholder="Paste update text here..."></textarea>
+                    
+                    <input type="text" id="uploadReview" placeholder="Add a note/review (Optional)" class="w-full bg-slate-900 border border-slate-700 p-3 rounded text-sm text-white focus:border-indigo-500 outline-none placeholder-slate-600">
+                    
+                    <button onclick="window.parseAndUpload()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded btn-hover shadow-lg shadow-green-500/10 transition">
+                        UPLOAD UPDATE
+                    </button>
+                    
+                    <p id="statusMsg" class="text-xs text-center min-h-[1.5rem] font-mono"></p>
+                </div>
+                
+                <div class="bg-slate-900/50 p-4 rounded border border-slate-800 text-xs text-slate-400 font-mono leading-relaxed flex flex-col justify-center">
+                    <h4 class="text-slate-200 font-bold mb-2 border-b border-slate-700 pb-2">FORMAT GUIDE</h4>
+                    <ul class="space-y-2 list-disc list-inside marker:text-indigo-500">
+                        <li>Ensure one line starts with "Day X"</li>
+                        <li>Paste links directly (Smart Parser handles the rest)</li>
+                        <li>Format: <span class="text-indigo-400">Task Name - Link</span></li>
+                    </ul>
+                    <div class="mt-4 p-2 bg-slate-950 rounded border border-slate-800 opacity-70">
+                        <span class="text-indigo-400">Example:</span><br>
+                        Day 5<br>
+                        Binary Search - https://code...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 py-8 w-full">
+        <div id="loader" class="text-center py-20">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto mb-4"></div>
+            <p class="text-slate-500 font-mono text-sm animate-pulse">Establishing Secure Link...</p>
+        </div>
+        
+        <div id="teamsContainer" class="space-y-12 hidden"></div>
+    </main>
+
+    <script type="module" src="assets/js/app.js"></script>
+
+</body>
+</html>

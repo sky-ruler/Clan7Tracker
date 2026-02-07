@@ -1,0 +1,6 @@
+# Ignore the keys file so it doesn't go to GitHub
+assets/js/api-keys.js
+
+# Ignore system files
+.DS_Store
+node_modules
